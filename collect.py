@@ -17,11 +17,16 @@ tool_choice 강제를 같은 요청에 섞으면 검색을 충분히 못 하고 
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
 
-from anthropic import Anthropic
-
+from ai_policy import require_ai_call
 from dates import ReportPeriod
 from schema import ALL_SECTION_KEYS, SUBMIT_TOOLS, assign_tier
+
+if TYPE_CHECKING:  # SDK는 정책 확인을 통과한 뒤 호출 지점에서만 임포트한다 (임포트만으로 SDK가 로드되지 않는다)
+    from anthropic import Anthropic
+
+PROVIDER_ID = "anthropic"
 
 # 웹검색을 많이 시켜야 하는 1단계는 비용 대비 성능이 좋은 모델을,
 # 이미 모아진 텍스트를 JSON으로 옮기기만 하는 2단계는 더 가벼운 모델을 써도 된다.
@@ -164,6 +169,7 @@ SECTION_RESEARCH_PROMPTS = {
 
 def research_section(client: Anthropic, period: ReportPeriod, section_key: str) -> str:
     """1단계: web_search로 해당 섹션의 사실을 조사해 자유 텍스트 메모를 만든다."""
+    require_ai_call(PROVIDER_ID)  # 첫 동작: 정책이 막으면 AiCallBlocked
     prompt_template = SECTION_RESEARCH_PROMPTS[section_key]
     user_prompt = prompt_template.format(range_label=period.range_label, label=period.label)
 
@@ -198,6 +204,7 @@ def research_section(client: Anthropic, period: ReportPeriod, section_key: str) 
 
 def structure_section(client: Anthropic, period: ReportPeriod, section_key: str, memo: str) -> dict:
     """2단계: 조사 메모를 해당 섹션의 submit_* 스키마 JSON으로 강제 변환한다."""
+    require_ai_call(PROVIDER_ID)  # 첫 동작: 정책이 막으면 AiCallBlocked
     tool = SUBMIT_TOOLS[section_key]
     response = client.messages.create(
         model=MODEL_STRUCTURE,
@@ -246,6 +253,9 @@ def collect(period: ReportPeriod) -> dict[str, dict]:
     global_case는 (B)만 소비한다 — 여기서는 섹션 조사 자체는 한 번만 하고
     main.py 가 저장 시점에 용도별로 나눠 기록한다. main.py 에서 호출.
     """
+    require_ai_call(PROVIDER_ID)  # 첫 동작: SDK 임포트·API 키 사용보다 먼저
+    from anthropic import Anthropic
+
     client = Anthropic()  # ANTHROPIC_API_KEY 환경변수를 자동으로 사용
     sections = {key: collect_section(client, period, key) for key in ALL_SECTION_KEYS}
     sections["listings"] = _enrich_tiers(sections["listings"])

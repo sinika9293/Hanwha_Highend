@@ -10,12 +10,11 @@ import json
 import re
 from datetime import date, datetime
 from pathlib import Path
-from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from urllib.request import Request, urlopen
 
 from article_keys import key_kind, make_article_key, short_key
 from dates import USABLE_CONFIDENCE, WeekPeriod, date_failure_reason, parse_published
+from source_registry import check_public_link
 
 SYNDICATION_RATIO = 0.92
 SYNDICATION_DAYS = 3
@@ -63,24 +62,41 @@ def is_valid_url_format(url: str) -> bool:
     return parts.scheme in ("http", "https") and "." in parts.netloc and " " not in url
 
 
+class UrlCheckDisabled(RuntimeError):
+    """외부 URL 확인이 꺼져 있다(SafeFetcher 도입 전)."""
+
+
 def _http_status(url: str, timeout: float = 8.0) -> int:
-    headers = {"User-Agent": "Mozilla/5.0 (compatible; MUWA-link-check)"}
-    for method in ("HEAD", "GET"):
-        req = Request(url, method=method, headers=headers)
-        try:
-            with urlopen(req, timeout=timeout) as resp:
-                return resp.status
-        except HTTPError as e:
-            if method == "HEAD" and e.code in (400, 403, 405, 501):
-                continue
-            return e.code
-    return 0
+    """기본 URL 확인기. 어떤 네트워크 요청(HEAD/GET, 리다이렉트 추종 포함)도 하지 않고 항상 실패한다(fail-closed).
+
+    예전에는 `urlopen`으로 임의 URL을 직접 요청했다(사설 IP·메타데이터 주소·리다이렉트 SSRF 위험).
+    SafeFetcher(P5-4: 사설 IP/DNS 재바인딩/리다이렉트/스킴/크기/시간/robots 통제) 도입 전까지는
+    `check_url`이 이 예외를 받아 "unverified"로 처리하므로 항목은 그대로 유지되고 URL은 지우지 않는다.
+    이 모듈은 네트워크 라이브러리를 임포트하지 않는다.
+    """
+    raise UrlCheckDisabled("external URL checks are disabled until SafeFetcher (P5-4)")
+
+
+class StatusProvider:
+    """URL 상태 확인기의 유일한 허용 형태. 운영 코드에서 이 클래스를 상속하는 것은 `safe_fetch`뿐이다.
+
+    `check_url`/`filter_items`에 주입하는 `fetch`는 기본(비활성) 확인기이거나 `StatusProvider`여야 한다. 임의의 함수·람다는
+    호출하지 않고 "unverified"로 처리한다(fail-closed). 구현은 HTTP 상태 코드(int)를 돌려주거나 예외를 던진다.
+    """
+
+    def __call__(self, url: str) -> int:
+        raise UrlCheckDisabled("StatusProvider.__call__ must be implemented")
 
 
 def check_url(url: str, fetch=_http_status) -> tuple[str, str]:
-    """ok / invalid / unverified 와 상세 사유를 반환한다."""
+    """ok / invalid / unverified 와 상세 사유를 반환한다.
+
+    기본 `fetch`는 네트워크 요청을 하지 않으므로(UrlCheckDisabled) 형식이 맞는 URL은 항상 "unverified"다.
+    `StatusProvider`가 아닌 `fetch`(임의 함수·람다 등)는 호출하지 않고 "unverified"/UrlCheckDisabled로 처리한다."""
     if not is_valid_url_format(url):
         return "invalid", "format"
+    if fetch is not _http_status and not isinstance(fetch, StatusProvider):
+        return "unverified", "UrlCheckDisabled"
     try:
         code = fetch(url)
     except Exception as e:  # 타임아웃·DNS·SSL 등은 수집 실패가 아니라 '미확인'
@@ -257,7 +273,16 @@ def filter_items(
 
         new_item = dict(item)
         url = new_item.get("source_url") or ""
-        if url and verify_urls:
+        public_ok = True
+        if url:
+            clean, reason = check_public_link(url)
+            if not clean:
+                # 공개 링크 규칙(P5-1 validate_url)에 맞지 않는 신규 기사 URL: 기사 데이터는 보존하고 공개 링크만 비운다.
+                # 중복 판정에는 원래 URL을 그대로 쓰고(아래 make_index_entry), 부적합 URL에는 확인 요청도 보내지 않는다.
+                log.append({**base, "action": "url_check", "url_status": "invalid", "detail": reason})
+                new_item["source_url"] = ""
+                public_ok = False
+        if url and verify_urls and public_ok:
             status, detail = check_url(url, fetch)
             if status != "ok":
                 log.append({**base, "action": "url_check", "url_status": status, "detail": detail})

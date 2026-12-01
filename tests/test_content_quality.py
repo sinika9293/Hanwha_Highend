@@ -17,6 +17,7 @@ from content_quality import (
     parse_date,
 )
 from dates import WeekPeriod
+from tests.fetch_stubs import StubStatus
 
 PERIOD = WeekPeriod(year=2026, week_label="2026-09-W3", start=date(2026, 9, 21), end=date(2026, 9, 27))
 
@@ -25,7 +26,7 @@ def item(title="가나다 라마바 사아자", url="https://a.com/x", d="2026-0
     return {"title": title, "summary": "s", "source": "m", "source_url": url, "date": d}
 
 
-def run(items, index=None, fetch=lambda u: 200):
+def run(items, index=None, fetch=StubStatus(lambda u: 200)):
     log = []
     kept = filter_items(items, PERIOD, [] if index is None else index, "k", "domestic", log, fetch=fetch)
     return kept, log
@@ -100,30 +101,30 @@ class DedupTests(unittest.TestCase):
 
 class UrlCheckTests(unittest.TestCase):
     def test_statuses(self):
-        self.assertEqual(check_url("https://a.com", lambda u: 200)[0], "ok")
-        self.assertEqual(check_url("https://a.com", lambda u: 404), ("invalid", "http_404"))
-        self.assertEqual(check_url("https://a.com", lambda u: 410)[0], "invalid")
+        self.assertEqual(check_url("https://a.com", StubStatus(lambda u: 200))[0], "ok")
+        self.assertEqual(check_url("https://a.com", StubStatus(lambda u: 404)), ("invalid", "http_404"))
+        self.assertEqual(check_url("https://a.com", StubStatus(lambda u: 410))[0], "invalid")
         self.assertEqual(check_url("not a url")[0], "invalid")
         for code in (403, 500, 503, 429):
-            self.assertEqual(check_url("https://a.com", lambda u, c=code: c)[0], "unverified")
+            self.assertEqual(check_url("https://a.com", StubStatus(lambda u, c=code: c))[0], "unverified")
 
     def test_network_error_is_unverified(self):
         def boom(u):
             raise TimeoutError()
 
-        self.assertEqual(check_url("https://a.com", boom), ("unverified", "TimeoutError"))
+        self.assertEqual(check_url("https://a.com", StubStatus(boom)), ("unverified", "TimeoutError"))
 
     def test_unverified_keeps_url_invalid_blanks_new_item(self):
-        kept, log = run([item()], fetch=lambda u: 403)
+        kept, log = run([item()], fetch=StubStatus(lambda u: 403))
         self.assertEqual(kept[0]["source_url"], "https://a.com/x")
         self.assertEqual(log[0]["url_status"], "unverified")
-        kept, log = run([item()], fetch=lambda u: 404)
+        kept, log = run([item()], fetch=StubStatus(lambda u: 404))
         self.assertEqual(kept[0]["source_url"], "")
         self.assertEqual(log[0]["url_status"], "invalid")
 
     def test_empty_url_not_checked(self):
         calls = []
-        kept, _ = run([item(url="")], fetch=lambda u: calls.append(u) or 200)
+        kept, _ = run([item(url="")], fetch=StubStatus(lambda u: calls.append(u) or 200))
         self.assertEqual(calls, [])
         self.assertEqual(len(kept), 1)
 
@@ -291,8 +292,8 @@ class CategoryIsolationTests(unittest.TestCase):
 
             run_lifestyle.collect_lifestyle = fake_collect
             from content_quality import filter_items as real_filter
-            run_lifestyle.filter_items = lambda *a, **k: real_filter(*a, **k, fetch=lambda u: 200) if False else real_filter(
-                *a, fetch=lambda u: 200, **k)
+            run_lifestyle.filter_items = lambda *a, **k: real_filter(*a, **k, fetch=StubStatus(lambda u: 200)) if False else real_filter(
+                *a, fetch=StubStatus(lambda u: 200), **k)
             patcher = mock.patch.object(run_lifestyle, "prepare_backend", lambda log=print: (sentinel, None))
             patcher.start()
             self.addCleanup(patcher.stop)

@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 import ops_state
-from backends import mask_secrets, prepare_backend
+from ai_policy import AiCallBlocked
+from backends import mask_secrets, prepare_backend, report_blocked
 from collect_lifestyle import collect_lifestyle
 from content_quality import (
     append_run_log,
@@ -101,7 +102,11 @@ def main() -> int:
         return 1
 
     failures: dict[str, str] = {}
-    categories = collect_lifestyle(period, failures, backend=backend)
+    try:
+        categories = collect_lifestyle(period, failures, backend=backend)
+    except AiCallBlocked as e:
+        # 정책 차단: 실패 시도·상태·로그·잠금·데이터를 만들지 않고 BLOCKED로 끝낸다 (저장 전 단계).
+        return report_blocked(e.code)
     collect_failed = dict(failures)
     outcomes: dict[str, ops_state.SectionOutcome] = {}
 

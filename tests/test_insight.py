@@ -12,6 +12,7 @@ import content_quality as cq
 import run_insight
 import run_lifestyle
 from dates import WeekPeriod
+from tests.fetch_stubs import StubStatus
 
 PERIOD = WeekPeriod(year=2026, week_label="2026-09-W3", start=date(2026, 9, 21), end=date(2026, 9, 27))
 REAL_DATA = Path(__file__).resolve().parent.parent / "data"
@@ -93,7 +94,7 @@ class StripAndFilterTests(unittest.TestCase):
         out = run_insight._strip("trend", [mk("trend", "제목 하나")])
         self.assertIn("date", out[0])
 
-    def _filter(self, section, items, index=None, fetch=lambda u: 200):
+    def _filter(self, section, items, index=None, fetch=StubStatus(lambda u: 200)):
         log = []
         idx = [] if index is None else index
         kept = cq.filter_items(items, PERIOD, idx, section, "domestic", log, fetch=fetch,
@@ -140,10 +141,10 @@ class StripAndFilterTests(unittest.TestCase):
         self.assertTrue(any(l["reason"] == "similar_title_kept" for l in log))
 
     def test_url_check_unverified_keeps_invalid_blanks(self):
-        kept, log = self._filter("trend", [mk("trend", "제목 가나다")], fetch=lambda u: 403)
+        kept, log = self._filter("trend", [mk("trend", "제목 가나다")], fetch=StubStatus(lambda u: 403))
         self.assertEqual(kept[0]["source_url"], "https://a.com/x")
         self.assertEqual(log[0]["url_status"], "unverified")
-        kept, log = self._filter("trend", [mk("trend", "제목 가나다")], fetch=lambda u: 404)
+        kept, log = self._filter("trend", [mk("trend", "제목 가나다")], fetch=StubStatus(lambda u: 404))
         self.assertEqual(kept[0]["source_url"], "")
 
 
@@ -174,7 +175,7 @@ class SectionIndexScopeTests(unittest.TestCase):
             idx = cq.load_section_index(d, "global_case", "2026-09-W3")
             log = []
             kept = cq.filter_items([mk("global_case", "다른 섹션 프로젝트", url="https://a.com/shared")],
-                                   PERIOD, idx, "global_case", "domestic", log, fetch=lambda u: 200,
+                                   PERIOD, idx, "global_case", "domestic", log, fetch=StubStatus(lambda u: 200),
                                    title_key="project", url_dedup_new=False)
             self.assertEqual(len(kept), 1)
 
@@ -228,7 +229,7 @@ class RunInsightTests(unittest.TestCase):
 
         run_insight.collect_insight = fake_collect
         real = cq.filter_items
-        run_insight.filter_items = lambda *a, **k: real(*a, fetch=lambda u: 200, **k)
+        run_insight.filter_items = lambda *a, **k: real(*a, fetch=StubStatus(lambda u: 200), **k)
         patcher = mock.patch.object(run_insight, "prepare_backend", lambda log=print: (sentinel, None))
         patcher.start()
         self.addCleanup(patcher.stop)
