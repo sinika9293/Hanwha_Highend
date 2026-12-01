@@ -20,17 +20,30 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from dotenv import load_dotenv
-
-from collect import collect
+from ai_policy import AiCallBlocked, require_ai_call
+from backends import report_blocked
 from dates import get_previous_month_period
-from report import render_excel, render_markdown
 
 OUTPUT_DIR = Path(__file__).parent
 DATA_DIR = OUTPUT_DIR / "data"
 
 
+PROVIDER_ID = "anthropic"
+
+
 def main() -> None:
+    # AI 정책 확인이 가장 먼저다: .env 로드, API 키 조회, SDK(collect)·dotenv·openpyxl 임포트보다 앞선다.
+    # 정책이 막으면(schema v1에서는 항상) 저장·상태 기록 없이 BLOCKED, 종료 코드 1로 끝난다.
+    try:
+        require_ai_call(PROVIDER_ID)
+    except AiCallBlocked as e:
+        sys.exit(report_blocked(e.code))
+
+    from dotenv import load_dotenv
+
+    from collect import collect
+    from report import render_excel, render_markdown
+
     load_dotenv()
 
     import os
@@ -49,7 +62,11 @@ def main() -> None:
     print(f"[1/3] 대상 기간: {period.range_label} ({period.label})")
 
     print("[2/3] Claude 웹검색으로 섹션별 조사 및 구조화 중... (수 분 소요될 수 있음)")
-    sections = collect(period)
+    try:
+        sections = collect(period)
+    except AiCallBlocked as e:
+        # 수집 도중 차단: 어떤 파일도 저장하지 않고(아래 저장 단계에 도달하지 않음) BLOCKED로 끝낸다.
+        sys.exit(report_blocked(e.code))
 
     base_name = f"{period.label}_하이엔드주거_트렌드보고서"
     md_path = OUTPUT_DIR / f"{base_name}.md"

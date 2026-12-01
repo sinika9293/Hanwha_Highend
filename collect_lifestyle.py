@@ -8,6 +8,7 @@ import해서 쓴다. 다른 점은 조사 지시문(LIFESTYLE_RESEARCH_PROMPTS)�
 
 from __future__ import annotations
 
+from ai_policy import AiCallBlocked
 from backends import AIBackend, get_backend, mask_secrets
 from dates import WeekPeriod
 from lifestyle_schema import LIFESTYLE_KEYS, LIFESTYLE_RESEARCH_PROMPTS, LIFESTYLE_SUBMIT_TOOLS
@@ -64,6 +65,8 @@ def collect_lifestyle(
     for key in LIFESTYLE_KEYS:
         try:
             results[key] = collect_category(backend, period, key)
+        except AiCallBlocked:
+            raise  # 정책 차단은 카테고리 실패로 격리하지 않고 즉시 전파한다 (상태·시도 기록 대상이 아님)
         except Exception as e:
             if failures is None:
                 raise

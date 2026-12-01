@@ -2,7 +2,8 @@ name: Tests (Python 3.11, no optional dependencies)
 
 # 무료 수집 경로가 anthropic / python-dotenv 없이 동작하는지 검증한다.
 # 기존 test.yml(requirements.txt 설치 후 전체 테스트)과 별도로 동작하며, 의존성을 설치하지 않는다.
-# 월간 경로(collect.py, main.py)는 anthropic 이 필요하므로 이 job의 대상이 아니다.
+# 월간 경로(collect.py, main.py)도 SDK 없이 임포트되고 AI 정책 가드로 차단된다. AI 정책·호출 지점 정적 검사·Registry·
+# SafeFetcher 테스트를 포함해 SDK·dotenv·openpyxl이 없는 환경에서 검증한다.
 
 on:
   pull_request: {}
@@ -35,4 +36,4 @@ jobs:
           PY
 
       - name: Run backend and isolation tests (no API calls, no secrets)
-        run: python -m unittest tests.test_backends tests.test_isolation -v
+        run: python -m unittest tests.test_backends tests.test_isolation tests.test_ai_policy tests.test_ai_call_sites tests.test_url_check_disabled tests.test_source_registry tests.test_safe_fetch tests.test_source_runner tests.test_strict_json tests.test_public_validation tests.test_robots_matcher -v

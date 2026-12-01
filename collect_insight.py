@@ -8,6 +8,7 @@ collect.py(월간)·collect_lifestyle.py와 같은 2단계(web_search 조사 →
 
 from __future__ import annotations
 
+from ai_policy import AiCallBlocked
 from backends import AIBackend, get_backend, mask_secrets
 from dates import WeekPeriod
 from schema import SECTION_KEYS
@@ -191,6 +192,8 @@ def collect_insight(
     for key in sections:
         try:
             results[key] = collect_insight_section(backend, period, key)
+        except AiCallBlocked:
+            raise  # 정책 차단은 섹션 실패로 격리하지 않고 즉시 전파한다 (상태·시도 기록 대상이 아님)
         except Exception as e:
             if failures is None:
                 raise
