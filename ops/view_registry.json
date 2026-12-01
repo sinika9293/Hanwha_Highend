@@ -1,0 +1,602 @@
+{
+ "schema_version": 1,
+ "common_tags": {
+  "luxury_premium": "프리미엄·하이엔드 포지셔닝",
+  "wellness_health": "건강·웰니스",
+  "sustainability": "지속가능·친환경",
+  "hospitality_service": "호스피탈리티·서비스",
+  "design_architecture": "디자인·건축·공간",
+  "art_culture": "예술·문화",
+  "private_membership": "비공개·회원제·프라이빗",
+  "technology_smart": "기술·스마트",
+  "craft_heritage": "장인·전통·헤리티지",
+  "next_gen_wealth": "신흥 자산가·세대 변화",
+  "global_domestic": "국내외 비교"
+ },
+ "views": [
+  {
+   "id": "trend",
+   "label": "트렌드",
+   "domain": "housing",
+   "active": true,
+   "description": "주거시장·수요·상품·정책 변화",
+   "keywords": [
+    "청약",
+    "분양가",
+    "하이엔드 주거",
+    "프리미엄 주택",
+    "주택시장",
+    "주거 시장",
+    "상품 트렌드",
+    "luxury housing",
+    "luxury real estate",
+    "high-end residential",
+    "prime residential",
+    "housing market",
+    "luxury homes",
+    "주택 정책",
+    "부동산 정책",
+    "부동산 규제",
+    "주택 수요",
+    "주택담보대출",
+    "부동산 세제",
+    "housing policy",
+    "housing demand",
+    "home prices",
+    "mortgage rates",
+    "real estate market",
+    "property market",
+    "home buyers",
+    "homebuyers"
+   ],
+   "tags": [
+    "luxury_premium",
+    "next_gen_wealth",
+    "global_domestic"
+   ],
+   "weak_keywords": [
+    "분양",
+    "세제",
+    "시장 동향",
+    "presale",
+    "주택 금리",
+    "mortgage",
+    "home sales"
+   ],
+   "exclude": [
+    "보험 청약",
+    "보험청약",
+    "청약 철회",
+    "청약철회",
+    "카드 청약",
+    "청약서 작성"
+   ]
+  },
+  {
+   "id": "amenity",
+   "label": "어메니티",
+   "domain": "housing",
+   "active": true,
+   "description": "차별화 서비스·운영·호스피탈리티",
+   "keywords": [
+    "컨시어지",
+    "호스피탈리티",
+    "입주민 서비스",
+    "하우스키핑",
+    "케어 서비스",
+    "concierge",
+    "hospitality",
+    "resident services",
+    "housekeeping",
+    "white-glove",
+    "turnkey service"
+   ],
+   "tags": [
+    "hospitality_service",
+    "luxury_premium",
+    "private_membership"
+   ],
+   "weak_keywords": [
+    "발레",
+    "운영 서비스",
+    "커뮤니티 프로그램",
+    "valet",
+    "amenities",
+    "amenity",
+    "programming",
+    "resident events"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "facility",
+   "label": "부대시설",
+   "domain": "housing",
+   "active": true,
+   "description": "커뮤니티·레저·웰니스 등 공간 및 시설",
+   "keywords": [
+    "커뮤니티 시설",
+    "피트니스",
+    "스카이 라운지",
+    "게스트하우스",
+    "웰니스 시설",
+    "fitness center",
+    "swimming pool",
+    "sky lounge",
+    "wellness facility",
+    "clubhouse",
+    "rooftop terrace",
+    "residents lounge",
+    "residents gym",
+    "private cinema",
+    "residents library",
+    "private screening room"
+   ],
+   "tags": [
+    "design_architecture",
+    "wellness_health",
+    "luxury_premium"
+   ],
+   "weak_keywords": [
+    "스파",
+    "라운지",
+    "골프",
+    "spa",
+    "lounge",
+    "golf",
+    "수영장",
+    "pool",
+    "rooftop"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "global_case",
+   "label": "개발 사례",
+   "domain": "housing",
+   "active": true,
+   "description": "국내외 실제 프로젝트·개발 계획·상품 기획",
+   "keywords": [
+    "개발 사례",
+    "상품 기획",
+    "브랜드 레지던스",
+    "브랜디드 레지던스",
+    "재건축",
+    "branded residences",
+    "branded residence",
+    "mixed-use development",
+    "groundbreaking",
+    "redevelopment",
+    "residential tower",
+    "residential development",
+    "residential project",
+    "luxury development",
+    "real estate development",
+    "housing development",
+    "luxury condominium",
+    "private residences"
+   ],
+   "tags": [
+    "global_domestic",
+    "design_architecture",
+    "luxury_premium"
+   ],
+   "weak_keywords": [
+    "프로젝트",
+    "해외 사례",
+    "착공",
+    "준공",
+    "랜드마크",
+    "개발 계획",
+    "신규 개발",
+    "residences",
+    "developer",
+    "skyscraper",
+    "condominium",
+    "groundbreaking ceremony",
+    "master plan"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "lifestyle_trend",
+   "label": "Lifestyle 분석",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "하이엔드 자산가층의 소비·생활 방식 전반의 흐름 (VVIP 마케팅, 신흥 자산가 소비 패턴, 라이프스타일 브랜드의 하이엔드 전략)",
+   "keywords": [
+    "VVIP",
+    "자산가",
+    "소비 패턴",
+    "신흥 부유층",
+    "라이프스타일 브랜드",
+    "high-net-worth",
+    "HNWI",
+    "affluent consumers",
+    "luxury consumers",
+    "ultra-wealthy",
+    "wealth management"
+   ],
+   "tags": [
+    "next_gen_wealth",
+    "luxury_premium",
+    "private_membership"
+   ],
+   "weak_keywords": [
+    "백화점",
+    "프리미엄 소비",
+    "luxury",
+    "spending",
+    "wealthy",
+    "affluent"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "architecture",
+   "label": "주거와 건축",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "하이엔드 주거의 건축·설계 트렌드 (건축가 신작, 건축 기법, 지속가능 건축, 공간 설계 철학)",
+   "keywords": [
+    "건축가",
+    "건축 기법",
+    "지속가능 건축",
+    "공간 설계",
+    "프리츠커",
+    "인테리어 철학",
+    "architect",
+    "architecture",
+    "pritzker",
+    "sustainable architecture",
+    "spatial design"
+   ],
+   "tags": [
+    "design_architecture",
+    "sustainability",
+    "craft_heritage"
+   ],
+   "weak_keywords": [
+    "설계",
+    "건축",
+    "facade",
+    "blueprint",
+    "interior design",
+    "residential design"
+   ],
+   "exclude": [
+    "소프트웨어 설계",
+    "시스템 설계",
+    "회로 설계",
+    "프로그램 설계",
+    "설계 변경 공지"
+   ]
+  },
+  {
+   "id": "artisan",
+   "label": "장인과 철학",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "전통 공예·장인 정신과 철학 (브랜드 장인 스토리, 공예 복원, 마이스터·아티장 인터뷰)",
+   "keywords": [
+    "장인",
+    "아티장",
+    "마이스터",
+    "수공예",
+    "artisan",
+    "craftsmanship",
+    "master craftsman",
+    "atelier",
+    "savoir-faire",
+    "handcrafted"
+   ],
+   "tags": [
+    "craft_heritage",
+    "luxury_premium",
+    "art_culture"
+   ],
+   "weak_keywords": [
+    "공예",
+    "전통 기법",
+    "craft",
+    "handmade",
+    "heritage",
+    "workshop",
+    "공방"
+   ],
+   "exclude": [
+    "여야 공방",
+    "정치 공방",
+    "법정 공방",
+    "공방전",
+    "책임 공방",
+    "공방을 벌",
+    "공방이 벌"
+   ]
+  },
+  {
+   "id": "gastronomy",
+   "label": "미식과 요리",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "하이엔드 다이닝·미식 트렌드 (미쉐린, 셰프 프로젝트, 파인다이닝, 프라이빗 다이닝)",
+   "keywords": [
+    "미쉐린",
+    "파인다이닝",
+    "오마카세",
+    "프라이빗 다이닝",
+    "미식",
+    "michelin",
+    "fine dining",
+    "tasting menu",
+    "omakase",
+    "private dining",
+    "gastronomy"
+   ],
+   "tags": [
+    "hospitality_service",
+    "private_membership",
+    "luxury_premium"
+   ],
+   "weak_keywords": [
+    "셰프",
+    "레스토랑",
+    "chef",
+    "restaurant",
+    "dining",
+    "cuisine"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "private_travel",
+   "label": "프라이빗 여행",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "초고가 프라이빗 여행·여행 상품 (전용기·요트, 초고가 리조트·빌라, 비공개 투어, VVIP 전용 서비스)",
+   "keywords": [
+    "전용기",
+    "프라이빗 요트",
+    "초고가 리조트",
+    "프라이빗 빌라",
+    "비공개 투어",
+    "VVIP 여행",
+    "럭셔리 크루즈",
+    "private jet",
+    "superyacht",
+    "luxury cruise",
+    "private island",
+    "luxury resort",
+    "bespoke travel"
+   ],
+   "tags": [
+    "private_membership",
+    "hospitality_service",
+    "luxury_premium"
+   ],
+   "weak_keywords": [
+    "리조트",
+    "요트",
+    "크루즈",
+    "yacht",
+    "itinerary",
+    "villa",
+    "resort",
+    "charter"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "culture",
+   "label": "수집과 문화생활",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "하이엔드 자산가층의 문화·예술 소비 (미술품 경매, 갤러리 전시, 공연·문화 멤버십, 아트 컬렉팅)",
+   "keywords": [
+    "미술품",
+    "아트페어",
+    "아트 컬렉팅",
+    "문화 멤버십",
+    "갤러리 전시",
+    "art fair",
+    "art auction",
+    "sotheby",
+    "christie",
+    "gallery exhibition",
+    "biennale",
+    "art collecting",
+    "contemporary art"
+   ],
+   "tags": [
+    "art_culture",
+    "private_membership",
+    "luxury_premium"
+   ],
+   "weak_keywords": [
+    "경매",
+    "갤러리",
+    "전시",
+    "공연",
+    "auction",
+    "gallery",
+    "exhibition",
+    "museum",
+    "opera"
+   ],
+   "exclude": [
+    "부동산 경매",
+    "법원 경매",
+    "주택 경매",
+    "경매 낙찰가율",
+    "낙찰가율",
+    "전시 상황",
+    "전시상황",
+    "공매",
+    "real estate auction",
+    "foreclosure auction"
+   ]
+  },
+  {
+   "id": "personal_collection",
+   "label": "나만의 수집품",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "개인화된 수집 문화 (시계, 와인, 아트토이, 빈티지카, 희귀서적; 낙찰 소식, 리미티드 에디션, 컬렉터 인터뷰)",
+   "keywords": [
+    "아트토이",
+    "빈티지카",
+    "희귀서적",
+    "리미티드 에디션",
+    "컬렉터",
+    "수집품",
+    "vintage car",
+    "limited edition",
+    "collector",
+    "rare book",
+    "art toy",
+    "collectible",
+    "collectibles"
+   ],
+   "tags": [
+    "craft_heritage",
+    "art_culture",
+    "luxury_premium"
+   ],
+   "weak_keywords": [
+    "시계",
+    "와인",
+    "낙찰",
+    "watch",
+    "wine",
+    "whisky",
+    "timepiece",
+    "hammer price"
+   ],
+   "exclude": [
+    "시계열",
+    "시계 방향",
+    "시계방향",
+    "time series",
+    "낙찰가율",
+    "낙찰률"
+   ]
+  },
+  {
+   "id": "hidden_luxury",
+   "label": "숨겨진 고급",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "조용한 럭셔리·비공개 회원제 서비스·알려지지 않은 고급 공간과 브랜드 (로고 없는 럭셔리, 숨은 공간, 비공개 클럽)",
+   "keywords": [
+    "콰이어트 럭셔리",
+    "조용한 럭셔리",
+    "비공개 클럽",
+    "로고리스",
+    "히든 플레이스",
+    "프라이빗 클럽",
+    "quiet luxury",
+    "stealth wealth",
+    "members-only",
+    "invitation-only",
+    "private club",
+    "logo-less",
+    "understated luxury"
+   ],
+   "tags": [
+    "private_membership",
+    "luxury_premium",
+    "craft_heritage"
+   ],
+   "weak_keywords": [
+    "회원제",
+    "비공개",
+    "membership",
+    "discreet",
+    "by invitation"
+   ],
+   "exclude": []
+  },
+  {
+   "id": "wellness",
+   "label": "건강 관리",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "하이엔드 웰니스·건강관리 트렌드 (프리미엄 의료 서비스, 안티에이징, 프라이빗 헬스케어, 웰니스 리조트·프로그램)",
+   "keywords": [
+    "웰니스",
+    "안티에이징",
+    "프리미엄 의료",
+    "웰니스 리조트",
+    "프라이빗 헬스케어",
+    "longevity",
+    "anti-aging",
+    "wellness retreat",
+    "health screening",
+    "preventive medicine",
+    "wellness",
+    "longevity clinic",
+    "private healthcare",
+    "concierge medicine",
+    "health check-up",
+    "executive health"
+   ],
+   "tags": [
+    "wellness_health",
+    "technology_smart",
+    "private_membership"
+   ],
+   "weak_keywords": [
+    "헬스케어",
+    "검진",
+    "biohacking",
+    "장수",
+    "wellbeing",
+    "detox",
+    "spa retreat"
+   ],
+   "exclude": [
+    "장수 기업",
+    "장수 브랜드",
+    "장수 프로그램",
+    "장수군",
+    "장수 점포"
+   ]
+  },
+  {
+   "id": "luxury_goods",
+   "label": "명품 생활용품",
+   "domain": "lifestyle",
+   "active": true,
+   "description": "하이엔드 가전·가구·생활용품 트렌드 (명품 브랜드 리빙 컬렉션, 프리미엄 가전, 인테리어 소품)",
+   "keywords": [
+    "리빙 컬렉션",
+    "프리미엄 가전",
+    "하이엔드 가구",
+    "명품 가구",
+    "럭셔리 가전",
+    "living collection",
+    "luxury furniture",
+    "premium appliance",
+    "home collection",
+    "luxury homeware",
+    "designer furniture"
+   ],
+   "tags": [
+    "luxury_premium",
+    "design_architecture",
+    "technology_smart"
+   ],
+   "weak_keywords": [
+    "인테리어 소품",
+    "가구",
+    "가전",
+    "furniture",
+    "appliance",
+    "homeware",
+    "decor"
+   ],
+   "exclude": []
+  }
+ ],
+ "min_weak_hits": 2
+}
