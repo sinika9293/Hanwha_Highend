@@ -342,6 +342,7 @@ class TestPathAndSafety(FetchCase):
         self.assertEqual(p, self.dir / "analytics" / "weekly" / "2026-09-W3.insight.json")
         self.assertFalse(p.exists())
         self.assertFalse((self.dir / "analytics").exists())  # 만들지 않는다
+        self.assertEqual(rw.weekly_report_path(self.dir, "2026-09-W3", "cross"), self.dir / "analytics" / "weekly" / "2026-09-W3.cross.json")  # P8: 실제 저장 규칙과 같다
         for bad in (("../2026-09-W3", "insight"), ("2026-09-W3", "x"), ("2026-9-W3", "lifestyle"), (None, "insight"), ("2026-09-W3/..", "insight")):
             with self.assertRaises(ValueError):
                 rw.weekly_report_path(self.dir, *bad)

@@ -25,6 +25,7 @@ from pathlib import Path
 import report_aggregate as ra
 import report_items
 import report_scoring as rs
+import report_store
 import report_weekly as rw
 import view_registry
 
@@ -65,11 +66,16 @@ def previous_month(month) -> str:
 
 
 def monthly_report_path(base_dir, month, kind) -> Path:
-    """저장 경로 규칙(파일은 만들지 않는다): `<base>/<YYYY-MM>_report_<insight|lifestyle|cross>.json`."""
+    """저장 경로 규칙(파일은 만들지 않는다): `<base>/analytics/monthly/<YYYY-MM>_report_<insight|lifestyle|cross>.json`.
+    규칙의 원천은 `report_store.monthly_paths`이며 이 함수는 그대로 따른다(실제 저장 위치와 항상 같다).
+    (P7-5의 초기 규칙 `<base>/<YYYY-MM>_report_<kind>.json`은 폐기했다. 이 함수의 결과로 저장한 파일은 아직 없다.)"""
     _check_month(month)
     if kind not in KINDS:
         raise ValueError("invalid kind")
-    return Path(base_dir) / f"{month}_report_{kind}.json"
+    try:
+        return report_store.monthly_paths(base_dir, month)[kind]
+    except report_store.StoreError:
+        raise ValueError("invalid month") from None
 
 
 def _sundays(month):

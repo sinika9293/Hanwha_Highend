@@ -21,6 +21,7 @@ from pathlib import Path
 import report_aggregate as ra
 import report_items
 import report_scoring as rs
+import report_store
 import view_registry
 
 SCHEMA_VERSION = 1
@@ -38,10 +39,14 @@ _NOTES = ("건수·비중·점수는 관측된 보도량에서 파생한 규칙 
 
 
 def weekly_report_path(base_dir, week_label, domain) -> Path:
-    """저장 경로 규칙(파일은 만들지 않는다): `<base>/analytics/weekly/<주차 라벨>.<insight|lifestyle>.json`. 라벨·도메인을 검증한다."""
-    if type(week_label) is not str or not _LABEL_RE.match(week_label) or domain not in DOMAINS:
+    """저장 경로 규칙(파일은 만들지 않는다): `<base>/analytics/weekly/<주차 라벨>.<insight|lifestyle|cross>.json`.
+    규칙의 원천은 `report_store.weekly_paths`이며 이 함수는 그대로 따른다(실제 저장 위치와 항상 같다). 라벨·종류를 검증한다."""
+    if domain not in (*DOMAINS, "cross"):
         raise ValueError("invalid week label or domain")
-    return Path(base_dir) / "analytics" / "weekly" / f"{week_label}.{domain}.json"
+    try:
+        return report_store.weekly_paths(base_dir, week_label)[domain]
+    except report_store.StoreError:
+        raise ValueError("invalid week label or domain") from None
 
 
 def _iso(d):

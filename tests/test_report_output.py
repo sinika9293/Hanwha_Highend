@@ -837,7 +837,7 @@ class TestCli(WeekCase):
         self.assertEqual(len(files_under(self.out)), 4)
         before = {p: p.read_bytes() for p in (self.out / "analytics" / "weekly").iterdir()}
         code, o = self.run_cli(*args)
-        self.assertEqual((code, o["STATUS"], o["REASON"]), (2, "ERROR", "exists"))
+        self.assertEqual((code, o["STATUS"], o["REASON"]), (3, "ERROR", "exists"))  # 저장 계층 오류는 종료 코드 3
         self.assertEqual({p: p.read_bytes() for p in (self.out / "analytics" / "weekly").iterdir()}, before)
         code, o = self.run_cli(*args, "--overwrite")
         self.assertEqual((code, o["STATUS"]), (0, "WRITTEN"))
@@ -862,6 +862,397 @@ class TestCli(WeekCase):
     def test_real_data_dry_run_is_read_only(self):
         code, o = self.run_cli("monthly", "2026-09", "--generated-on", "2026-12-02")
         self.assertEqual((code, o["STATUS"]), (0, "DRY_RUN"))
+
+
+class TestOutputRootValidation(OutCase):
+    """P8-1: `--out-dir`·저장 경로 검증과 심볼릭 링크/정션 거부."""
+
+    def setUp(self):
+        super().setUp()
+        self.build()
+
+    def test_accepts_existing_and_not_yet_existing_roots(self):
+        (self.dir / "r").mkdir()
+        self.assertEqual(st.validate_output_root(self.dir / "r"), self.dir / "r")
+        self.assertEqual(st.validate_output_root(str(self.dir / "new" / "sub")), self.dir / "new" / "sub")  # 아직 없으면 저장 시 만든다
+
+    def test_rejects_dangerous_roots(self):
+        for bad in ("", "   ", None, 5, [], Path(self.dir.anchor)):
+            with self.assertRaises(st.StoreError, msg=repr(bad)) as c:
+                st.validate_output_root(bad)
+            self.assertEqual(c.exception.code, "path_invalid", repr(bad))
+        with self.assertRaises(st.StoreError) as c:
+            st.validate_output_root(self.dir / "a" / ".." / "b")
+        self.assertIn("..", c.exception.detail)
+        f = self.dir / "file.txt"
+        f.write_text("x", encoding="utf-8")
+        with self.assertRaises(st.StoreError) as c:
+            st.validate_output_root(f)
+        self.assertIn("not a directory", c.exception.detail)
+
+    def test_links_in_the_output_tree_are_rejected_and_nothing_is_written(self):
+        out = self.dir / "out"
+        for name in ("root", "analytics", "weekly"):
+            target = {"root": out, "analytics": out / "analytics", "weekly": out / "analytics" / "weekly"}[name]
+            with mock.patch.object(st, "_is_link", lambda p, t=target: Path(p) == t):
+                with self.assertRaises(st.StoreError) as c:
+                    st.save_weekly(self.w, out)
+            self.assertEqual(c.exception.code, "path_invalid", name)
+            self.assertIn("symlink", c.exception.detail)
+            self.assertFalse(out.exists(), name)  # 아무것도 만들지 않았다
+        with mock.patch.object(st, "_is_link", lambda p: Path(p) == out / "analytics" / "monthly"):
+            with self.assertRaises(st.StoreError):
+                st.save_monthly(self.m, out)
+
+    def test_links_above_the_root_are_not_checked(self):
+        out = self.dir / "out"
+        with mock.patch.object(st, "_is_link", lambda p: Path(p) == self.dir):  # 루트의 상위(예: 운영체제 표준 경로)가 링크여도 허용
+            self.assertEqual(len(st.save_weekly(self.w, out)), 4)
+
+    def test_write_files_refuses_link_targets_and_link_parents(self):
+        d = self.dir / "o"
+        d.mkdir()
+        f = d / "1.json"
+        plan = [st.PlannedFile(f, "{}", "x")]
+        with mock.patch.object(st, "_is_link", lambda p: Path(p) == f):
+            with self.assertRaises(st.StoreError) as c:
+                st.write_files(plan, overwrite=True)
+        self.assertEqual((c.exception.code, "symlink" in c.exception.detail), ("path_invalid", True))
+        with mock.patch.object(st, "_is_link", lambda p: Path(p) == d):
+            with self.assertRaises(st.StoreError):
+                st.write_files(plan)
+        self.assertEqual(list(d.iterdir()), [])
+
+    def test_save_validates_the_root_before_planning_or_writing(self):
+        with mock.patch.object(st, "write_files", side_effect=AssertionError("must not write")), mock.patch.object(st, "plan_weekly", side_effect=AssertionError("must not plan")):
+            with self.assertRaises(st.StoreError) as c:
+                st.save_weekly(self.w, self.dir / "x" / ".." / "y")
+        self.assertEqual(c.exception.code, "path_invalid")
+
+    def test_monthly_save_validates_the_root_before_planning_or_writing_too(self):
+        with mock.patch.object(st, "write_files", side_effect=AssertionError("must not write")), mock.patch.object(st, "plan_monthly", side_effect=AssertionError("must not plan")):
+            with self.assertRaises(st.StoreError) as c:
+                st.save_monthly(self.m, self.dir / "x" / ".." / "y")
+        self.assertEqual(c.exception.code, "path_invalid")
+
+    def test_is_link_detects_reparse_points_and_symlinks(self):
+        class Fake:
+            st_mode = 0o040000
+            st_file_attributes = 0x400
+
+        with mock.patch.object(st.os, "lstat", return_value=Fake()):
+            self.assertTrue(st._is_link(self.dir))
+        Fake.st_file_attributes = 0
+        with mock.patch.object(st.os, "lstat", return_value=Fake()):
+            self.assertFalse(st._is_link(self.dir))
+        self.assertFalse(st._is_link(self.dir / "does-not-exist"))
+        self.assertFalse(st._is_link(self.dir))
+
+    def test_real_symlink_is_refused_when_the_platform_allows_creating_one(self):
+        real = self.dir / "real"
+        real.mkdir()
+        link = self.dir / "link"
+        try:
+            os.symlink(real, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create symlinks here")
+        with self.assertRaises(st.StoreError) as c:
+            st.save_weekly(self.w, link)
+        self.assertEqual(c.exception.code, "path_invalid")
+        self.assertEqual(list(real.iterdir()), [])  # 링크 대상 폴더는 건드리지 않았다
+        (real / "analytics").mkdir()
+        out = self.dir / "out"
+        out.mkdir()
+        try:
+            os.symlink(real / "analytics", out / "analytics", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create symlinks here")
+        with self.assertRaises(st.StoreError):
+            st.save_weekly(self.w, out)
+        self.assertEqual(list((real / "analytics").iterdir()), [])
+
+
+class TestSecretScan(OutCase):
+    """P8-1: 비밀정보 검사 오탐 개선(URL 필드)과 탐지 위치 표시."""
+
+    def setUp(self):
+        super().setUp()
+        self.build()
+        self.doc = copy.deepcopy(self.wd["insight"])
+
+    def test_article_urls_with_token_like_query_names_are_allowed(self):
+        self.doc["top_articles"][0]["url"] = "https://news.example.com/a?token=abc123&key=value&password=zzz999"
+        self.doc["top_articles"][1]["url"] = "https://news.example.com/b?api_key=sample12345"
+        text = st.serialize_document(self.doc)
+        self.assertIn("token=abc123", text)
+        self.assertEqual(st.find_unsafe_fields(self.doc), [])
+
+    def test_vendor_tokens_inside_urls_are_still_rejected_with_location(self):
+        self.doc["top_articles"][0]["url"] = "https://news.example.com/a?x=ghp_" + "a" * 25
+        with self.assertRaises(st.StoreError) as c:
+            st.serialize_document(self.doc)
+        self.assertEqual(c.exception.code, "unsafe_content")
+        self.assertIn("$.top_articles[0].url", c.exception.detail)
+        self.assertNotIn("ghp_", c.exception.detail)  # 값은 오류에 싣지 않는다
+
+    def test_secret_like_titles_are_rejected_with_the_json_path_and_without_the_value(self):
+        self.doc["top_articles"][0]["titles"][0] = "설정 password: hunter2secret"
+        self.doc["views"][0]["representatives"] = [{"titles": ["Authorization: Bearer abcdefgh12345678"]}]
+        with self.assertRaises(st.StoreError) as c:
+            st.serialize_document(self.doc)
+        d = c.exception.detail
+        self.assertIn("$.top_articles[0].titles[0]", d)
+        self.assertIn("$.views[0].representatives[0].titles[0]", d)
+        self.assertNotIn("hunter2secret", d)
+        self.assertNotIn("abcdefgh12345678", d)
+
+    def test_report_is_limited_to_a_few_locations(self):
+        for a in self.doc["top_articles"]:
+            a["titles"] = ["api_key: sample-secret-1234"]
+        self.assertLessEqual(len(st.find_unsafe_fields(self.doc)), st.MAX_UNSAFE_REPORTED)
+        self.assertEqual(len(st.find_unsafe_fields(self.doc)), min(len(self.doc["top_articles"]), st.MAX_UNSAFE_REPORTED))
+
+    def test_url_key_naming_rules(self):
+        self.assertTrue(all(st._is_url_key(k) for k in ("url", "source_url", "urls", "cross_url")))
+        self.assertFalse(any(st._is_url_key(k) for k in ("title", "titles", "urlish", 5, None)))
+
+    def test_fallback_is_strict_when_vendor_patterns_are_unavailable(self):
+        self.doc["top_articles"][0]["url"] = "https://news.example.com/a?token=abc123def"
+        with mock.patch.object(st, "_VENDOR_TOKEN_PATTERNS", None):
+            self.assertEqual(st.find_unsafe_fields(self.doc), ["$.top_articles[0].url"])
+
+    def test_markdown_is_derived_from_the_scanned_document(self):
+        out = copy.deepcopy(self.w)
+        out["insight"]["top_articles"][0]["url"] = "https://news.example.com/a?token=abc123def"
+        plan = st.plan_weekly(out, self.dir / "o")
+        self.assertEqual(len(plan), 4)  # 같은 URL이 Markdown에 들어가도 오탐으로 막지 않는다
+        md = next(p.text for p in plan if p.kind == "markdown")
+        self.assertIn("token=abc123def", md)
+
+    def test_clean_real_looking_documents_have_no_findings(self):
+        for docs in (self.wd, self.md):
+            for d in docs.values():
+                self.assertEqual(st.find_unsafe_fields(d), [])
+
+
+class TestCliExitCodes(WeekCase):
+    """P8-1: CLI 종료 코드 분리 — NO_DATA(1), 사용법·입력(2), 저장 계층(3), 예기치 않은 오류(70)."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.dir / "data"
+        self.data.mkdir()
+        self.out = self.dir / "out"
+
+    fixtures = TestCli.fixtures
+    run_cli = TestCli.run_cli
+
+    def args(self, *extra, period="2026-09-W3", kind="weekly"):
+        return (kind, period, "--data-dir", str(self.data), "--generated-on", "2026-12-02", *extra)
+
+    def test_constants(self):
+        self.assertEqual((run_reports.EXIT_OK, run_reports.EXIT_NO_DATA, run_reports.EXIT_USAGE, run_reports.EXIT_STORE, run_reports.EXIT_INTERNAL), (0, 1, 2, 3, 70))
+
+    def test_no_data_is_not_an_error(self):
+        self.fixtures()
+        code, o = self.run_cli(*self.args(period="2026-10-W1"))
+        self.assertEqual((code, o["STATUS"], o["EXIT_CODE"]), (1, "NO_DATA", "1"))
+
+    def test_usage_errors_are_code_2(self):
+        self.fixtures()
+        for argv in (self.args(period="bad"), self.args(period="2026-13", kind="monthly"), ("weekly", "2026-09-W3", "--write"),
+                     ("weekly", "2026-09-W3", "--generated-on", "nope")):
+            code, o = self.run_cli(*argv)
+            self.assertEqual((code, o["STATUS"]), (2, "ERROR"), argv)
+
+    def test_invalid_out_dir_is_rejected_before_any_data_is_read(self):
+        self.fixtures()
+        with mock.patch.object(run_reports.report_items, "load_weekly_items", side_effect=AssertionError("must not read")):
+            code, o = self.run_cli(*self.args("--write", "--out-dir", str(self.dir / "a" / ".." / "b")))
+        self.assertEqual((code, o["STATUS"], o["REASON"]), (2, "ERROR", "out_dir_invalid"))
+        self.assertFalse((self.dir / "b").exists())
+
+    def test_store_failures_are_code_3_with_reason_and_detail(self):
+        self.fixtures()
+        args = self.args("--write", "--out-dir", str(self.out))
+        self.assertEqual(self.run_cli(*args)[0], 0)
+        code, o = self.run_cli(*args)
+        self.assertEqual((code, o["STATUS"], o["REASON"]), (3, "ERROR", "exists"))
+        with mock.patch.object(run_reports.report_store, "write_files", side_effect=run_reports.report_store.StoreError("rollback_failed", "unrecovered: x (backup: y)")):
+            code, o = self.run_cli(*args, "--overwrite")
+        self.assertEqual((code, o["REASON"], o["DETAIL"]), (3, "rollback_failed", "unrecovered: x (backup: y)"))
+
+    def test_unsafe_content_is_a_store_error_with_the_location(self):
+        self.fixtures()
+        p = self.data / "2026-09-W3_trend.json"
+        d = json.loads(p.read_text(encoding="utf-8"))
+        d["domestic"][0]["title"] = "api_key: sample-secret-1234 포함 제목"
+        p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        code, o = self.run_cli(*self.args("--write", "--out-dir", str(self.out)))
+        self.assertEqual((code, o["REASON"]), (3, "unsafe_content"))
+        self.assertIn("$.", o["DETAIL"])
+        self.assertNotIn("sample-secret-1234", o["DETAIL"])
+        self.assertFalse(self.out.exists())
+
+    def test_unexpected_errors_are_code_70_and_do_not_leak_details(self):
+        self.fixtures()
+        with mock.patch.object(run_reports.report_items, "load_weekly_items", side_effect=RuntimeError("secret C:/private/path")):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = run_reports.main(list(self.args()))
+        self.assertEqual(code, 70)
+        self.assertIn("STATUS=INTERNAL_ERROR", buf.getvalue())
+        self.assertIn("REASON=RuntimeError", buf.getvalue())
+        self.assertNotIn("private", buf.getvalue())
+        self.assertNotEqual(code, run_reports.EXIT_NO_DATA)
+
+    def test_config_error_and_interrupt(self):
+        self.fixtures()
+        with mock.patch.object(run_reports.report_weekly, "build_weekly_reports", side_effect=run_reports.report_scoring.KeywordConfigError("schema_invalid")):
+            code, o = self.run_cli(*self.args())
+        self.assertEqual((code, o["REASON"]), (2, "config_invalid"))
+        with mock.patch.object(run_reports.report_weekly, "build_weekly_reports", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                run_reports.main(list(self.args()))
+
+    def test_dry_run_ignores_out_dir_and_stays_code_0(self):
+        self.fixtures()
+        code, o = self.run_cli(*self.args("--out-dir", str(self.dir / "a" / ".." / "b")))
+        self.assertEqual((code, o["STATUS"]), (0, "DRY_RUN"))
+
+
+class TestPathHelpersAgree(OutCase):
+    """P8-2: 경로 헬퍼가 실제 저장 규칙(`report_store`)과 항상 같다."""
+
+    def setUp(self):
+        super().setUp()
+        self.build()
+
+    def test_weekly_and_monthly_helpers_equal_the_store_rule(self):
+        base = self.dir / "d"
+        for kind in ("insight", "lifestyle", "cross"):
+            self.assertEqual(rw.weekly_report_path(base, "2026-09-W3", kind), st.weekly_paths(base, "2026-09-W3")[kind])
+            self.assertEqual(rm.monthly_report_path(base, "2026-09", kind), st.monthly_paths(base, "2026-09")[kind])
+
+    def test_saved_files_are_exactly_where_the_helpers_say(self):
+        out = self.dir / "o"
+        wrote = {Path(r["path"]) for r in st.save_weekly(self.w, out)} | {Path(r["path"]) for r in st.save_monthly(self.m, out)}
+        expected = {rw.weekly_report_path(out, "2026-09-W3", k) for k in ("insight", "lifestyle", "cross")} | {rm.monthly_report_path(out, "2026-09", k) for k in ("insight", "lifestyle", "cross")}
+        self.assertTrue(expected <= wrote)
+        self.assertEqual(len(wrote - expected), 2)  # 나머지는 통합 Markdown 2개
+        self.assertEqual({p.suffix for p in wrote - expected}, {".md"})
+
+    def test_cross_file_references_match_helper_names(self):
+        base = self.dir / "d"
+        self.assertEqual(self.wd["insight"]["cross_file"], rw.weekly_report_path(base, "2026-09-W3", "cross").name)
+        self.assertEqual(self.md["lifestyle"]["cross_file"], rm.monthly_report_path(base, "2026-09", "cross").name)
+
+    def test_nothing_is_created_directly_under_the_data_root(self):
+        out = self.dir / "o"
+        st.save_weekly(self.w, out)
+        st.save_monthly(self.m, out)
+        self.assertEqual([p.name for p in out.iterdir()], ["analytics"])
+        self.assertEqual(sorted(p.name for p in (out / "analytics").iterdir()), ["monthly", "weekly"])
+
+    def test_invalid_inputs_still_raise_value_error(self):
+        for args in (("2026-09-W3", "x"), ("../x", "insight"), (None, "cross")):
+            with self.assertRaises(ValueError):
+                rw.weekly_report_path(self.dir, *args)
+        for args in (("2026-13", "cross"), ("2026-09", "markdown"), ("2026-09", "../x")):
+            with self.assertRaises(ValueError):
+                rm.monthly_report_path(self.dir, *args)
+
+
+class TestStructuredNotesInMarkdown(OutCase):
+    """P8-2: JSON에는 있지만 Markdown에서 사라지던 dict 노트를 보여 준다."""
+
+    def setUp(self):
+        super().setUp()
+        self.build()
+
+    def test_known_code_is_rendered_as_a_sentence(self):
+        doc = copy.deepcopy(self.wd["insight"])
+        doc["notes"].append({"code": "multiple_ranges_in_label", "excluded_items": 3})
+        text = rr.render_domain_markdown(doc)
+        self.assertIn("같은 주차 라벨에 날짜 범위가 둘 이상", text)
+        self.assertIn("제외 3건", text)
+
+    def test_unknown_code_is_shown_with_its_simple_fields_sorted(self):
+        out = rr._notes({"notes": [{"code": "x_code", "b": 2, "a": "v", "nested": {"k": 1}, "lst": [1]}]})
+        self.assertEqual(out, ["> x\\_code \\(a=v, b=2\\)"])
+
+    def test_unreadable_notes_are_skipped_and_strings_are_unchanged(self):
+        notes = ["일반 문장", {"no_code": 1}, {"code": 5}, 7, None, ["x"]]
+        self.assertEqual(rr._notes({"notes": notes}), ["> 일반 문장"])
+
+    def test_note_text_is_escaped(self):
+        out = rr._notes({"notes": [{"code": "c<script>", "k": "[x](http://evil.example)"}]})
+        self.assertEqual(len(out), 1)
+        self.assertNotIn("<script>", out[0])
+        self.assertIsNone(re.search(r"(?<!\\)\[x\]\(", out[0]))
+
+    def test_weekly_report_with_multiple_ranges_shows_the_note_end_to_end(self):
+        self.put("2026-09-W3_amenity.json", weekly("2026-09-W3", "amenity", [{"title": "다른 범위 시설", "summary": "s", "source": "S", "source_url": U + "z"}], [], "2026년 9월 22일 ~ 9월 28일"))
+        w = rw.build_weekly_reports(self.load().items, "2026-09-W3", generated_on="2026-12-02")
+        docs = st.weekly_documents(w)
+        self.assertTrue(any(isinstance(n, dict) for n in docs["insight"]["notes"]))
+        self.assertIn("날짜 범위가 둘 이상", rr.render_weekly_markdown(docs))
+        st.validate_document(docs["insight"])  # JSON 구조는 그대로(호환)
+
+    def test_json_notes_are_unchanged(self):
+        doc = copy.deepcopy(self.wd["insight"])
+        doc["notes"].append({"code": "multiple_ranges_in_label", "excluded_items": 1})
+        text = st.serialize_document(doc)
+        self.assertEqual(json.loads(text)["notes"][-1], {"code": "multiple_ranges_in_label", "excluded_items": 1})
+
+
+class TestReadmeMatchesCode(unittest.TestCase):
+    """P8-3: README가 코드와 어긋나지 않는다(분류 체계, 안전 정책, 저장 규칙, 종료 코드)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    def test_all_14_views_with_registry_ids_and_labels(self):
+        import view_registry
+        views = view_registry.get_registry().views
+        self.assertEqual(len(views), 14)
+        for v in views:
+            self.assertIn("`" + v.id + "`", self.text, v.id)
+            self.assertIn(v.label, self.text, v.label)
+        pos = [self.text.index("`" + v.id + "`") for v in views]
+        self.assertEqual(pos, sorted(pos))  # 표시 순서도 레지스트리와 같다
+
+    def test_safety_statements_match_the_actual_state(self):
+        import source_runner
+        self.assertIs(source_runner.COLLECTION_ENABLED, False)
+        self.assertEqual(json.loads((ROOT / "ops" / "source_registry.json").read_text("utf-8")), {"schema_version": 1, "sources": []})
+        self.assertEqual(json.loads((ROOT / "ops" / "ai_policy.json").read_text("utf-8"))["ai_calls"], "blocked")
+        for phrase in ("COLLECTION_ENABLED = False", '"sources": []', '"ai_calls": "blocked"', "미리보기", "--write", "--out-dir", "중국 기업"):
+            self.assertIn(phrase, self.text, phrase)
+        self.assertNotIn("py main.py", self.text)  # 이전 방식 실행법을 현재 사용법처럼 안내하지 않는다
+
+    def test_documented_paths_and_exit_codes_match_the_code(self):
+        base = Path("D")
+        for kind in ("insight", "lifestyle", "cross"):
+            weekly_suffix = st.weekly_paths(base, "2026-09-W3")[kind].name.replace("2026-09-W3", "")  # 예: ".insight.json"
+            monthly_suffix = st.monthly_paths(base, "2026-09")[kind].name.replace("2026-09", "")  # 예: "_report_insight.json"
+            self.assertIn(weekly_suffix, self.text, weekly_suffix)
+            self.assertIn(monthly_suffix, self.text, monthly_suffix)
+        self.assertIn(st.weekly_paths(base, "2026-09-W3")["markdown"].name.replace("2026-09-W3", "<주차>"), self.text)
+        self.assertIn(st.monthly_paths(base, "2026-09")["markdown"].name.replace("2026-09", "<YYYY-MM>"), self.text)
+        self.assertIn("analytics/weekly/", self.text)
+        self.assertIn("analytics/monthly/", self.text)
+        codes = (run_reports.EXIT_OK, run_reports.EXIT_NO_DATA, run_reports.EXIT_USAGE, run_reports.EXIT_STORE, run_reports.EXIT_INTERNAL)
+        for c in codes:
+            self.assertIn("`" + str(c) + "`", self.text)
+        for status in ("DRY_RUN", "NO_DATA", "INTERNAL_ERROR"):
+            self.assertIn(status, self.text)
+
+    def test_every_file_named_in_the_structure_table_exists(self):
+        names = set(re.findall(r"`([A-Za-z0-9_./\-]+\.(?:py|json|md|yml|html))`", self.text))
+        missing = sorted(n for n in names if n[0].isalnum() and not (ROOT / n).exists() and not any((ROOT / d / n).exists() for d in ("ops", ".github/workflows", "tests")))
+        self.assertEqual(missing, [])
 
 
 class TestRealDataAndSafety(FetchCase):
