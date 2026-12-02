@@ -57,8 +57,29 @@ def _period(doc):
     return m.get("label"), m.get("start"), m.get("end")
 
 
+_NOTE_TEXT = {"multiple_ranges_in_label": "같은 주차 라벨에 날짜 범위가 둘 이상이라 가장 많은 쪽만 사용했다(제외 {excluded_items}건)."}
+
+
+def _note_text(note):
+    """안내문 한 건을 사람이 읽는 텍스트로. 문자열은 그대로, `{"code": ...}` 형태(JSON에 구조로 남는 노트)는 알려진 코드는 문장으로,
+    그 밖의 코드는 `코드 (키=값, ...)`로 보여 준다. 해석할 수 없으면 None."""
+    if isinstance(note, str):
+        return note
+    if isinstance(note, dict) and isinstance(note.get("code"), str):
+        simple = {k: v for k, v in note.items() if k != "code" and isinstance(v, (str, int, float, bool))}
+        tmpl = _NOTE_TEXT.get(note["code"])
+        if tmpl:
+            try:
+                return tmpl.format(**{**{"excluded_items": "-"}, **simple})
+            except (KeyError, IndexError, ValueError):
+                pass
+        return note["code"] + (" (" + ", ".join(f"{k}={simple[k]}" for k in sorted(simple)) + ")" if simple else "")
+    return None
+
+
 def _notes(doc) -> list:
-    return [f"> {md(n)}" for n in doc.get("notes", []) if isinstance(n, str)] + ([f"> {md(doc['score_note'])}"] if doc.get("score_note") else [])
+    texts = [t for t in (_note_text(n) for n in doc.get("notes", [])) if t is not None]
+    return [f"> {md(t)}" for t in texts] + ([f"> {md(doc['score_note'])}"] if doc.get("score_note") else [])
 
 
 def render_domain_markdown(doc, *, level=1) -> str:

@@ -63,7 +63,7 @@ class TestPeriods(unittest.TestCase):
     def test_report_paths_are_pure_and_validated(self):
         base = Path("x")
         for kind in rm.KINDS:
-            self.assertEqual(rm.monthly_report_path(base, "2026-09", kind), base / f"2026-09_report_{kind}.json")
+            self.assertEqual(rm.monthly_report_path(base, "2026-09", kind), base / "analytics" / "monthly" / f"2026-09_report_{kind}.json")  # P8: 실제 저장 규칙과 같다
         self.assertFalse(base.exists())
         for bad in (("2026-09", "monthly"), ("2026-9", "cross"), ("2026-09", "../x"), (None, "cross")):
             with self.assertRaises(ValueError):

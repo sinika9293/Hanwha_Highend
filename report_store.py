@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,11 @@ from pathlib import Path
 import report_render
 import view_registry
 from backends import mask_secrets
+
+try:  # 공급자 토큰 형식(정밀도 높음). URL 필드에는 이것만 적용한다. 없으면 전체 검사로 물러난다(더 엄격한 쪽).
+    from backends.base import _TOKEN_PATTERNS as _VENDOR_TOKEN_PATTERNS
+except ImportError:  # pragma: no cover
+    _VENDOR_TOKEN_PATTERNS = None
 
 SCHEMA_VERSION = 1
 DOMAINS = ("insight", "lifestyle")
@@ -195,13 +201,53 @@ def validate_document(doc) -> dict:
     return doc
 
 
+_URL_KEYS = frozenset({"url", "source_url", "urls"})
+MAX_UNSAFE_REPORTED = 5
+
+
+def _is_url_key(key) -> bool:
+    return isinstance(key, str) and (key in _URL_KEYS or key.endswith("_url"))
+
+
+def _unsafe_string(value: str, is_url: bool) -> bool:
+    """비밀정보처럼 보이는가. 기사 URL은 `?token=` 같은 쿼리 이름 때문에 오탐이 잦아 공급자 토큰 형식만 검사하고, 그 밖의 문자열은 전체 규칙으로 검사한다."""
+    if is_url and _VENDOR_TOKEN_PATTERNS is not None:
+        return any(p.search(value) for p in _VENDOR_TOKEN_PATTERNS)
+    return mask_secrets(value, {}) != value
+
+
+def find_unsafe_fields(doc) -> list:
+    """비밀정보처럼 보이는 문자열의 JSON 경로 목록(예: `$.top_articles[0].titles[0]`). 값 자체는 돌려주지 않는다."""
+    found: list = []
+
+    def walk(node, path, is_url):
+        if len(found) >= MAX_UNSAFE_REPORTED:
+            return
+        if isinstance(node, str):
+            if _unsafe_string(node, is_url):
+                found.append(path)
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                walk(v, f"{path}.{k}", _is_url_key(k))
+        elif isinstance(node, (list, tuple)):
+            for i, v in enumerate(node):
+                walk(v, f"{path}[{i}]", is_url)
+
+    walk(doc, "$", False)
+    return found
+
+
+def _assert_safe(doc):
+    found = find_unsafe_fields(doc)
+    if found:
+        raise StoreError("unsafe_content", "secret-like text at " + ", ".join(found))
+
+
 def serialize_document(doc) -> str:
-    """검증 후 JSON 텍스트(들여쓰기 2, 키 정렬, 마지막 줄바꿈). 비밀정보 패턴이 보이면 거부한다."""
+    """검증 후 JSON 텍스트(들여쓰기 2, 키 정렬, 마지막 줄바꿈). 비밀정보처럼 보이는 문자열이 있으면 그 위치와 함께 거부한다."""
     validate_document(doc)
-    text = json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
-    if mask_secrets(text, {}) != text:
-        raise StoreError("unsafe_content", "secret-like text")
-    return text
+    _assert_safe(doc)
+    return json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def load_saved_document(path) -> dict:
@@ -220,9 +266,7 @@ def load_saved_document(path) -> dict:
 
 def _plan(docs, paths, markdown) -> list:
     planned = [PlannedFile(paths[k], serialize_document(docs[k]), k) for k in KINDS]
-    planned.append(PlannedFile(paths["markdown"], markdown, "markdown"))
-    if mask_secrets(markdown, {}) != markdown:
-        raise StoreError("unsafe_content", "secret-like text")
+    planned.append(PlannedFile(paths["markdown"], markdown, "markdown"))  # Markdown은 위에서 검사한 문서에서만 만들어지므로 따로 검사하지 않는다
     return planned
 
 
@@ -238,6 +282,39 @@ def plan_monthly(out, data_dir) -> list:
     for d in docs.values():
         validate_document(d)
     return _plan(docs, monthly_paths(data_dir, out["month"]["label"]), report_render.render_monthly_markdown(docs))
+
+
+# ---------------------------------------------------------------------------
+# 저장 루트 검증
+# ---------------------------------------------------------------------------
+
+
+def _is_link(path) -> bool:
+    """심볼릭 링크 또는 Windows 정션/재해석 지점인가(존재하지 않으면 False)."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def validate_output_root(data_dir) -> Path:
+    """저장 루트(`--out-dir`)를 검증한다. 거부: 문자열/경로가 아님, `..` 포함, 파일시스템 루트, 존재하지만 폴더가 아님,
+    루트·`analytics`·`analytics/weekly|monthly` 중 이미 있는 것이 심볼릭 링크/정션(링크를 따라 의도한 트리 밖에 쓰는 것을 막는다).
+    루트의 더 위쪽 경로 구성요소는 검사하지 않는다(운영체제 표준 경로가 링크인 경우가 있다)."""
+    if not isinstance(data_dir, (str, os.PathLike)) or not str(data_dir).strip():
+        raise StoreError("path_invalid", "out_dir missing")
+    p = Path(data_dir)
+    if ".." in p.parts:
+        raise StoreError("path_invalid", "out_dir contains '..'")
+    if p.parent == p:
+        raise StoreError("path_invalid", "out_dir is a filesystem root")
+    if p.exists() and not p.is_dir():
+        raise StoreError("path_invalid", "out_dir is not a directory")
+    for part in (p, p / "analytics", p / "analytics" / "weekly", p / "analytics" / "monthly"):
+        if _is_link(part):
+            raise StoreError("path_invalid", f"symlink or junction: {part.name}")
+    return p
 
 
 # ---------------------------------------------------------------------------
@@ -302,6 +379,8 @@ def write_files(planned, *, overwrite=False) -> list:
     for f in finals:
         if f.is_dir() or (f.parent.exists() and not f.parent.is_dir()):
             raise StoreError("path_invalid", f.name)
+        if _is_link(f) or _is_link(f.parent):  # 링크는 따라가지 않는다(대상 파일 보호, 트리 밖 쓰기 방지)
+            raise StoreError("path_invalid", f"symlink or junction: {f.name}")
         if f.exists() and not overwrite:
             raise StoreError("exists", f.name)  # 아무것도 쓰기 전에 거부한다
     data = [p.text.encode("utf-8") for p in planned]
@@ -386,8 +465,10 @@ def _rollback_error(failures, cause) -> StoreError:
 
 
 def save_weekly(out, data_dir, *, overwrite=False) -> list:
+    validate_output_root(data_dir)
     return write_files(plan_weekly(out, data_dir), overwrite=overwrite)
 
 
 def save_monthly(out, data_dir, *, overwrite=False) -> list:
+    validate_output_root(data_dir)
     return write_files(plan_monthly(out, data_dir), overwrite=overwrite)
