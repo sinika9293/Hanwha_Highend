@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "terms": [
+    {"id": "ultra_luxury", "label": "초고가·하이엔드", "scope": "common", "forms": ["하이엔드", "하이퍼엔드", "초고가", "울트라 럭셔리", "ultra-luxury", "hyper-end"], "tags": ["luxury_premium"]},
+    {"id": "hotel_style", "label": "호텔식", "scope": "common", "forms": ["호텔식", "호텔형", "호텔 서비스", "hotel-style", "hotel style"], "tags": ["hospitality_service"]},
+    {"id": "resort_style", "label": "리조트", "scope": "common", "forms": ["리조트", "resort"], "tags": ["hospitality_service"]},
+    {"id": "wellness", "label": "웰니스", "scope": "common", "forms": ["웰니스", "wellness"], "tags": ["wellness_health"]},
+    {"id": "sustainability", "label": "지속가능·친환경", "scope": "common", "forms": ["친환경", "지속가능", "탄소중립", "esg", "sustainable"], "tags": ["sustainability"]},
+    {"id": "smart_tech", "label": "스마트·기술", "scope": "common", "forms": ["스마트홈", "스마트 시스템", "smart home", "home automation"], "tags": ["technology_smart"]},
+    {"id": "membership", "label": "회원제·멤버십", "scope": "common", "forms": ["회원제", "멤버십", "membership", "members-only"], "tags": ["private_membership"]},
+    {"id": "private_bespoke", "label": "프라이빗·맞춤", "scope": "common", "forms": ["프라이빗", "맞춤형", "bespoke", "private"], "tags": ["private_membership"]},
+    {"id": "dining", "label": "다이닝", "scope": "common", "forms": ["다이닝", "dining", "셰프", "chef"], "tags": ["hospitality_service"]},
+    {"id": "art_curation", "label": "아트·큐레이션", "scope": "common", "forms": ["큐레이션", "아트 컬렉션", "curation", "art collection"], "tags": ["art_culture"]},
+    {"id": "brand_collab", "label": "협업·제휴", "scope": "common", "forms": ["콜라보", "협업", "제휴", "collaboration", "partnership"], "tags": ["luxury_premium"]},
+    {"id": "pet_friendly", "label": "반려동물", "scope": "common", "forms": ["반려동물", "반려견", "펫 프렌들리", "pet-friendly"], "tags": []},
+    {"id": "co_living", "label": "코리빙", "scope": "insight", "forms": ["코리빙", "co-living", "coliving"], "tags": []},
+    {"id": "senior_living", "label": "시니어 주거", "scope": "insight", "forms": ["시니어", "senior living"], "tags": []},
+    {"id": "mixed_use", "label": "복합개발", "scope": "insight", "forms": ["복합개발", "복합 개발", "mixed-use"], "tags": ["design_architecture"]},
+    {"id": "community_program", "label": "커뮤니티 프로그램", "scope": "insight", "forms": ["커뮤니티 프로그램", "입주민 프로그램", "resident programming"], "tags": ["hospitality_service"]},
+    {"id": "next_gen", "label": "신흥 부유층·세대", "scope": "lifestyle", "forms": ["젊은 부유층", "mz세대", "next-gen", "next generation"], "tags": ["next_gen_wealth"]},
+    {"id": "collectible", "label": "수집·컬렉터", "scope": "lifestyle", "forms": ["컬렉터", "수집가", "collector"], "tags": ["craft_heritage"]},
+    {"id": "craft", "label": "장인·공예", "scope": "lifestyle", "forms": ["장인", "공예", "artisan", "craftsmanship"], "tags": ["craft_heritage"]}
+  ]
+}
