@@ -40,6 +40,7 @@
 | 정책·안전 (P5) | `ai_policy.py`, `ops/ai_policy.json`, `source_registry.py`, `ops/source_registry.json`, `safe_fetch.py`, `source_runner.py`, `run_sources.py` | AI 차단, 출처 Registry(라이선스·이용 범위), 공인 IP 검증·robots 등을 갖춘 안전한 조회기, 비활성 수집 경로 |
 | 분류 (P6) | `view_registry.py`, `view_pipeline.py`, `view_region.py`, `view_output.py` | 14개 분류와 키워드, 문서 파싱·분류(네트워크 없음), 국내/해외/미확인 구분, HTML·Markdown 이스케이프 |
 | 보고서 (P7) | `report_items.py` → `report_aggregate.py` → `report_scoring.py` → `report_weekly.py` / `report_monthly.py` → `report_render.py`, `report_store.py`, `run_reports.py` | 기존 데이터를 읽어 고유 기사로 집계하고, 키워드 증감·이슈·점수를 규칙으로 계산해 주간·월간·교차 보고서를 만들고, Markdown으로 렌더링하고, 안전하게 저장 |
+| 기사 파이프라인 (P9) | `source_adapter.py`, `source_adapters.py`, `article_model.py`, `collection_pipeline.py`, `article_store.py`, `run_articles.py`, `ops/source_feeds.json` | AI 없는 수집·정규화·분류 파이프라인(기본 비활성). RSS/Atom·HTML 목록 Adapter, 표준 Article 모델, 승인된 출처만 통과시키는 게이트, 월별 저장 |
 | 상태·기간·키 | `ops_state.py`, `dates.py`, `article_keys.py`, `public_validation.py`, `strict_json.py`, `robots_matcher.py` | 상태 파일·잠금, 주차·월 계산, 기사 키, URL 검증, 엄격한 JSON, robots 규칙 |
 | 기존 파이프라인 | `main.py`, `collect*.py`, `run_insight.py`, `run_lifestyle.py`, `report.py` | AI 호출이 필요한 이전 방식의 수집·월간 리포트. 지금은 정책에 따라 `STATUS=BLOCKED`/`SKIPPED`로 끝나며 데이터를 쓰지 않습니다 |
 | 사이트 | `index.html`, `api/` | 저장소의 `data/` 파일을 읽는 정적 사이트와 API |
@@ -86,6 +87,16 @@ py run_reports.py monthly 2026-09 --write --out-dir <data 폴더 경로>
 - 저장소가 `data/`를 정적으로 제공하므로 `data/analytics/`에 저장해 배포하면 **공개**됩니다. 공개 범위를 정한 뒤에 저장하세요.
 
 종료 코드(`EXIT_CODE=`): `0` 성공·미리보기 / `1` 데이터 없음(`NO_DATA`, 정상 상황) / `2` 사용법·입력 오류 / `3` 저장 계층 오류(이미 있음, 쓰기·복구 실패 등, `REASON=`·`DETAIL=` 참조) / `70` 예기치 않은 내부 오류(`STATUS=INTERNAL_ERROR`).
+
+## 기사 수집 파이프라인 (P9, 기본 비활성)
+
+`조회(P5 SafeFetcher) → Adapter(RSS/Atom·HTML 목록) → 기사 URL별 Registry 재판정 → 정규화(날짜·중복) → 분류(14개 분류·공통 태그·국내/해외) → 월별 저장`.
+
+- **지금은 아무것도 수집하지 않습니다.** `COLLECTION_ENABLED = False`이고 Registry는 비어 있으며 `ops/source_feeds.json`의 feed도 0건입니다. `py run_articles.py collect`는 `STATUS=COLLECTION_DISABLED`로 끝납니다. 실제 조회기(`SafeFetcher`) 연결은 코드에 없고, 수집을 켜려면 별도 승인된 PR이 필요합니다.
+- feed는 `ops/source_feeds.json`에 적되, **Registry에 승인(라이선스 확인·이용 범위)된 출처의 URL**만 통과합니다. 미등록·비활성·라이선스 미확인·이용 범위(`use`) 불일치는 fail-closed로 막히고 고정 코드만 기록됩니다.
+- 저장 범위는 `use`가 정합니다(link=URL만, title=제목, summary=요약, full_text도 **본문은 저장하지 않음**). 날짜를 해석할 수 없으면 `published=null`로 두며 추정하지 않습니다.
+- 저장은 `article_store.save_articles`(P8 저장 계층 재사용, `articles/` 폴더의 월별 문서와 목차 문서)이며 CLI에는 저장 명령이 없습니다. `py run_articles.py check-store --dir <data 폴더>`는 저장된 문서를 읽기만 합니다.
+- 사이트(`index.html`)의 Insight·Lifestyle 아래 "신규 기사" 목록은 `data/articles/` 목차가 없으면 "아직 수집된 기사가 없습니다."만 보여 줍니다.
 
 ## 숫자를 읽는 법
 

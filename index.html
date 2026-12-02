@@ -665,6 +665,21 @@
     text-transform: uppercase;
     color: var(--gold);
   }
+  /* 신규 기사 탐색(article-explorer): 승인된 출처에서 수집된 기사가 있을 때만 목록이 채워진다 */
+  .article-explorer { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--border-soft); }
+  .article-explorer h3 { font-size: 15px; font-weight: 500; letter-spacing: 0.04em; margin: 0 0 16px; }
+  .ax-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .ax-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .ax-chip { font: inherit; font-size: 12px; padding: 5px 12px; border: 1px solid var(--border); background: transparent; color: var(--brown-soft); cursor: pointer; }
+  .ax-chip.active { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+  .ax-list { list-style: none; margin: 0; padding: 0; }
+  .ax-item { padding: 14px 0; border-bottom: 1px solid var(--border-soft); }
+  .ax-item a { color: var(--brown); text-decoration: none; font-weight: 500; }
+  .ax-item a:hover { color: var(--gold); }
+  .ax-meta { font-size: 12px; color: var(--brown-soft); margin: 4px 0; }
+  .ax-summary { font-size: 13px; color: var(--brown-soft); margin: 0; }
+  .ax-status { font-size: 13px; color: var(--brown-soft); padding: 16px 0; }
+
   .week-select {
     font-family: "Noto Sans KR", "Ryumin", sans-serif;
     font-size: 13px;
@@ -2175,7 +2190,173 @@
       }
     }
 
+    // ===== 신규 기사 탐색 (article-explorer) =====
+    // data/articles/ 의 월별 문서를 읽어 주거(#insight)·라이프스타일(#lifestyle) 아래에 목록을 보여준다.
+    // 기사 데이터가 없으면(404) 빈 상태만 표시한다. 기사 필드는 textContent로만 넣는다(HTML 해석 없음).
+    const ARTICLE_DOMAINS = {
+      housing: {
+        host: "#insight .wrap",
+        categories: { trend: "트렌드", amenity: "어메니티", facility: "부대시설", global_case: "개발 사례" },
+      },
+      lifestyle: { host: "#lifestyle .wrap", categories: LIFESTYLE_CATEGORIES },
+    };
+    let articleDataPromise = null;
+
+    function isArticleRecord(a) {
+      return (
+        a && typeof a.id === "string" && typeof a.title === "string" && typeof a.url === "string" &&
+        a.url.startsWith("https://") && Array.isArray(a.views) && Array.isArray(a.tags) && Array.isArray(a.domains)
+      );
+    }
+
+    function loadArticleData() {
+      if (!articleDataPromise) {
+        articleDataPromise = (async () => {
+          const res = await fetch("data/articles/index.json", { cache: "no-store" });
+          if (res.status === 404) return [];
+          if (!res.ok) throw new Error("index");
+          const index = await res.json();
+          if (!index || !Array.isArray(index.months)) throw new Error("index");
+          const months = index.months
+            .map((m) => m && m.month)
+            .filter((m) => typeof m === "string" && /^(\d{4}-(0[1-9]|1[0-2])|undated)$/.test(m))
+            .slice(0, 12);
+          const docs = await Promise.all(
+            months.map(async (m) => {
+              const r = await fetch("data/articles/" + m + ".json", { cache: "no-store" });
+              if (!r.ok) throw new Error("month");
+              return r.json();
+            })
+          );
+          const seen = new Set();
+          const out = [];
+          docs.forEach((d) => {
+            if (d && Array.isArray(d.articles)) {
+              d.articles.forEach((a) => {
+                if (isArticleRecord(a) && !seen.has(a.id)) {
+                  seen.add(a.id);
+                  out.push(a);
+                }
+              });
+            }
+          });
+          out.sort((x, y) => (y.published || "").localeCompare(x.published || ""));
+          return out;
+        })();
+      }
+      return articleDataPromise;
+    }
+
+    function axEl(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function axOption(select, value, label) {
+      const o = axEl("option", "", label);
+      o.value = value;
+      select.appendChild(o);
+    }
+
+    function mountArticleExplorer(domain, cfg) {
+      const host = document.querySelector(cfg.host);
+      if (!host) return;
+      const root = axEl("div", "article-explorer");
+      root.dataset.domain = domain;
+      root.appendChild(axEl("h3", "", "신규 기사"));
+      const controls = axEl("div", "ax-controls");
+      const search = axEl("input", "search-input");
+      search.type = "search";
+      search.placeholder = "기사 검색...";
+      search.autocomplete = "off";
+      const period = axEl("select", "week-select");
+      [["all", "전체 기간"], ["7", "최근 7일"], ["30", "최근 30일"], ["90", "최근 90일"]].forEach((p) => axOption(period, p[0], p[1]));
+      const region = axEl("select", "week-select");
+      [["all", "국내·해외"], ["domestic", "국내"], ["overseas", "해외"]].forEach((p) => axOption(region, p[0], p[1]));
+      controls.append(search, period, region);
+      const catChips = axEl("div", "ax-chips");
+      const tagChips = axEl("div", "ax-chips");
+      const status = axEl("div", "ax-status", "불러오는 중...");
+      const list = axEl("ul", "ax-list");
+      root.append(controls, catChips, tagChips, status, list);
+      host.appendChild(root);
+
+      const state = { category: "all", tag: "all", articles: [] };
+
+      function chip(parent, key, label, field) {
+        const b = axEl("button", "ax-chip" + (state[field] === key ? " active" : ""), label);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          state[field] = key;
+          render();
+        });
+        parent.appendChild(b);
+      }
+
+      function render() {
+        const mine = state.articles.filter((a) => a.domains.includes(domain));
+        catChips.replaceChildren();
+        chip(catChips, "all", "전체", "category");
+        Object.keys(cfg.categories).forEach((k) => chip(catChips, k, cfg.categories[k], "category"));
+        tagChips.replaceChildren();
+        const tags = Array.from(new Set(mine.flatMap((a) => a.tags))).sort();
+        if (tags.length) {
+          chip(tagChips, "all", "공통 태그: 전체", "tag");
+          tags.forEach((t) => chip(tagChips, t, t, "tag"));
+        }
+        const q = search.value.trim().toLowerCase();
+        const days = period.value === "all" ? 0 : Number(period.value);
+        const since = days ? new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) : "";
+        const shown = mine.filter((a) => {
+          if (state.category !== "all" && !a.views.includes(state.category)) return false;
+          if (state.tag !== "all" && !a.tags.includes(state.tag)) return false;
+          if (region.value !== "all" && a.region !== region.value) return false;
+          if (since && !(a.published && a.published >= since)) return false;
+          if (q && !(a.title + " " + (a.summary || "") + " " + (a.attribution || "")).toLowerCase().includes(q)) return false;
+          return true;
+        });
+        list.replaceChildren();
+        status.textContent = shown.length
+          ? ""
+          : mine.length
+            ? "조건에 맞는 기사가 없습니다."
+            : "아직 수집된 기사가 없습니다.";
+        shown.forEach((a) => {
+          const li = axEl("li", "ax-item");
+          let host_name = "";
+          try { host_name = new URL(a.url).hostname; } catch (e) { host_name = ""; }
+          const link = axEl("a", "", a.title || host_name || "기사");
+          link.href = a.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          li.appendChild(link);
+          li.appendChild(axEl("div", "ax-meta", [a.attribution || host_name, a.published || ""].filter(Boolean).join(" · ")));
+          if (a.summary) li.appendChild(axEl("p", "ax-summary", a.summary));
+          list.appendChild(li);
+        });
+      }
+
+      [search, period, region].forEach((c) => c.addEventListener(c === search ? "input" : "change", render));
+      loadArticleData()
+        .then((articles) => {
+          state.articles = articles;
+          render();
+        })
+        .catch(() => {
+          status.textContent = "기사를 불러오지 못했습니다.";
+        });
+    }
+
+    function initArticleExplorers() {
+      Object.keys(ARTICLE_DOMAINS).forEach((d) => {
+        try { mountArticleExplorer(d, ARTICLE_DOMAINS[d]); } catch (e) { /* 기존 화면에 영향을 주지 않는다 */ }
+      });
+    }
+
     initSearch();
+    initArticleExplorers();
 
     // 최신 인사이트는 정적 주간 데이터(data/{week}_{category}.json)를 직접 읽으므로
     // 월간 리포트 API 상태와 무관하게 독립적으로 초기화한다.
