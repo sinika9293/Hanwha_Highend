@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "feeds": [
+    {
+      "source_id": "gov_uk_news",
+      "url": "https://www.gov.uk/search/news-and-communications.atom",
+      "kind": "atom",
+      "use": "summary"
+    }
+  ]
+}
