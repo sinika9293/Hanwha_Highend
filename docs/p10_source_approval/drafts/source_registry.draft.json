@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "gov_uk_news",
+      "name": "GOV.UK News and communications",
+      "enabled": false,
+      "domains": ["www.gov.uk"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://www.gov.uk/help/terms-conditions",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title", "summary"],
+      "attribution": {
+        "required": true,
+        "text": "Contains public sector information licensed under the Open Government Licence v3.0."
+      }
+    },
+    {
+      "id": "kr_molit_press",
+      "name": "국토교통부 보도자료",
+      "enabled": false,
+      "domains": ["www.molit.go.kr"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://data.molit.go.kr/introduce/policy",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title", "summary"],
+      "attribution": {"required": true, "text": "국토교통부"}
+    },
+    {
+      "id": "kr_policy_briefing",
+      "name": "대한민국 정책브리핑 보도자료",
+      "enabled": false,
+      "domains": ["www.korea.kr"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://overtherainbow.korea.kr/guide/copyRight.do",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title", "summary"],
+      "attribution": {"required": true, "text": "대한민국 정책브리핑(해당 부처 보도자료)"}
+    },
+    {
+      "id": "kr_reb_press",
+      "name": "한국부동산원 보도자료",
+      "enabled": false,
+      "domains": ["www.reb.or.kr"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://www.reb.or.kr/robots.txt",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "한국부동산원"}
+    },
+    {
+      "id": "kr_seoul_mediahub",
+      "name": "서울시 미디어허브(주택 RSS)",
+      "enabled": false,
+      "domains": ["mediahub.seoul.go.kr"],
+      "license": {
+        "status": "pending",
+        "type": "unknown",
+        "evidence_url": "https://mediahub.seoul.go.kr/robots.txt",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "서울특별시"}
+    },
+    {
+      "id": "kr_knto_press",
+      "name": "한국관광공사 보도자료",
+      "enabled": false,
+      "domains": ["knto.or.kr"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://knto.or.kr/pressRelease/547389",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "한국관광공사"}
+    },
+    {
+      "id": "kr_krihs",
+      "name": "국토연구원(KRIHS)",
+      "enabled": false,
+      "domains": ["www.krihs.re.kr"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://www.krihs.re.kr/robots.txt",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "국토연구원"}
+    },
+    {
+      "id": "kr_auri",
+      "name": "건축공간연구원(AURI)",
+      "enabled": false,
+      "domains": ["www.auri.re.kr"],
+      "license": {
+        "status": "pending",
+        "type": "unknown",
+        "evidence_url": "https://www.auri.re.kr/robots.txt",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link"],
+      "attribution": {"required": true, "text": "건축공간연구원"}
+    },
+    {
+      "id": "kr_kosis",
+      "name": "국가데이터처 KOSIS 뉴스·공지",
+      "enabled": false,
+      "domains": ["kosis.kr"],
+      "license": {
+        "status": "pending",
+        "type": "open_license",
+        "evidence_url": "https://kosis.kr/serviceInfo/rssGuide.do",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "국가데이터처 KOSIS"}
+    },
+    {
+      "id": "hospitalitynet",
+      "name": "Hospitality Net",
+      "enabled": false,
+      "domains": ["www.hospitalitynet.org"],
+      "license": {
+        "status": "pending",
+        "type": "unknown",
+        "evidence_url": "https://www.hospitalitynet.org/robots.txt",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "Hospitality Net"}
+    },
+    {
+      "id": "us_census",
+      "name": "US Census Bureau Newsroom",
+      "enabled": false,
+      "domains": ["www.census.gov"],
+      "license": {
+        "status": "pending",
+        "type": "unknown",
+        "evidence_url": "https://www.census.gov/about/contact-us/feeds.html",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "U.S. Census Bureau"}
+    },
+    {
+      "id": "us_hud",
+      "name": "US HUD",
+      "enabled": false,
+      "domains": ["www.hud.gov"],
+      "license": {
+        "status": "pending",
+        "type": "unknown",
+        "evidence_url": "https://www.hud.gov/rss",
+        "reviewed_on": "",
+        "reviewed_by": ""
+      },
+      "permitted_use": ["link", "title"],
+      "attribution": {"required": true, "text": "U.S. Department of Housing and Urban Development"}
+    }
+  ]
+}
